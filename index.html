@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <title>Calculadora de Juro Composto </title>
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- jsPDF + AutoTable -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+
+  <style>
+    body {
+      background: #f5f7fa;
+    }
+    .card {
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+    h1 {
+      font-weight: 700;
+      color: #0d6efd;
+    }
+    .explanation-box {
+      background: #ffffff;
+      border-left: 5px solid #0d6efd;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    .info-icon {
+      color: #0d6efd;
+      cursor: pointer;
+      margin-left: 6px;
+    }
+  </style>
+</head>
+
+<body class="container py-4">
+
+  <h1 class="text-center mb-4">Calculadora de Juro Composto Premium</h1>
+
+  <div class="row g-4">
+
+    <!-- Formulário -->
+    <div class="col-md-4">
+      <div class="card p-4">
+        <h5 class="mb-3">Parâmetros</h5>
+
+        <form id="formJuro" class="d-flex flex-column gap-3">
+
+          <div>
+            <label class="form-label">
+              Capital inicial (€)
+              <i class="bi bi-info-circle-fill info-icon"
+                 data-bs-toggle="tooltip"
+                 title="O valor inicial investido antes de qualquer juro ou contribuição."></i>
+            </label>
+            <input type="number" id="capitalInicial" value="1000" step="0.01" class="form-control">
+          </div>
+
+          <div>
+            <label class="form-label">
+              Taxa anual (%)
+              <i class="bi bi-info-circle-fill info-icon"
+                 data-bs-toggle="tooltip"
+                 title="Taxa de juro anual aplicada ao capital acumulado no final de cada ano."></i>
+            </label>
+            <input type="number" id="taxaAnual" value="5" step="0.01" class="form-control">
+          </div>
+
+          <div>
+            <label class="form-label">
+              Número de anos
+              <i class="bi bi-info-circle-fill info-icon"
+                 data-bs-toggle="tooltip"
+                 title="Duração total da simulação em anos."></i>
+            </label>
+            <input type="number" id="anos" value="5" class="form-control">
+          </div>
+
+          <div>
+            <label class="form-label">
+              Contribuição mensal (€)
+              <i class="bi bi-info-circle-fill info-icon"
+                 data-bs-toggle="tooltip"
+                 title="Valor que é acrescentado ao capital todos os meses."></i>
+            </label>
+            <input type="number" id="contribuicaoMensal" value="50" step="0.01" class="form-control">
+          </div>
+
+          <div>
+            <label class="form-label">
+              Frequência de capitalização
+              <i class="bi bi-info-circle-fill info-icon"
+                 data-bs-toggle="tooltip"
+                 title="Define quantas vezes por ano os juros são aplicados ao capital."></i>
+            </label>
+            <select id="frequencia" class="form-select">
+              <option value="12">Mensal</option>
+              <option value="4">Trimestral</option>
+              <option value="2">Semestral</option>
+              <option value="1" selected>Anual</option>
+            </select>
+          </div>
+
+          <button type="submit" class="btn btn-primary w-100">Calcular</button>
+          <button type="button" onclick="exportarPDF()" class="btn btn-outline-secondary w-100">Exportar PDF</button>
+          <button type="button" onclick="limparCampos()" class="btn btn-danger w-100">Limpar</button>
+
+        </form>
+      </div>
+    </div>
+
+    <!-- Gráfico -->
+    <div class="col-md-8">
+      <div class="card p-4">
+        <h5 class="mb-3">Evolução do Capital</h5>
+
+        <div style="height: 350px;">
+          <canvas id="graficoCapital"></canvas>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Explicação -->
+  <div class="mt-5 explanation-box">
+    <h4>Como o juro é calculado nesta simulação</h4>
+    <p>
+      Esta calculadora utiliza um método realista de simulação mensal com capitalização anual.
+    </p>
+
+    <ul>
+      <li><strong>1. Contribuições mensais:</strong> Todos os meses é adicionada a contribuição definida.</li>
+      <li><strong>2. Acumulação ao longo do ano:</strong> As contribuições vão aumentando o capital mês a mês.</li>
+      <li><strong>3. Capitalização anual:</strong> No final de cada ano, aplica-se a taxa de juro anual sobre o capital acumulado.</li>
+    </ul>
+  </div>
+
+  <!-- Tabela -->
+  <h3 class="mt-5">Tabela de evolução</h3>
+  <div class="card p-3">
+    <div class="table-responsive">
+      <table id="tabelaResultados" class="table table-striped table-hover">
+        <thead class="table-primary">
+          <tr>
+            <th>Mês</th>
+            <th>Capital inicial (€)</th>
+            <th>Juros (€)</th>
+            <th>Contribuição (€)</th>
+            <th>Capital final (€)</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const tabelaBody = document.querySelector("#tabelaResultados tbody");
+    const ctx = document.getElementById("graficoCapital").getContext("2d");
+    let chart;
+
+    function formatEuro(v) {
+      return Number(v).toLocaleString("pt-PT", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function fix2(v) {
+      return Number(v.toFixed(2));
+    }
+
+    function calcular() {
+      const P = fix2(parseFloat(capitalInicial.value));
+      const taxaAnual = fix2(parseFloat(taxaAnualInput.value) / 100);
+      const anos = parseInt(anosInput.value);
+      const contribMensal = fix2(parseFloat(contribuicaoMensal.value));
+      const freq = parseInt(frequencia.value);
+
+      const meses = anos * 12;
+      const taxaPeriodo = fix2(taxaAnual / freq);
+
+      let capital = P;
+      let mesesDesdeCapitalizacao = 0;
+
+      const labels = [];
+      const dados = [];
+
+      tabelaBody.innerHTML = "";
+
+      for (let mes = 1; mes <= meses; mes++) {
+        const capitalInicialMes = fix2(capital);
+
+        let juros = 0;
+        mesesDesdeCapitalizacao++;
+
+        if (mesesDesdeCapitalizacao === 12 / freq) {
+          juros = fix2(capital * taxaPeriodo);
+          mesesDesdeCapitalizacao = 0;
+        }
+
+        const capitalFinal = fix2(capital + juros + contribMensal);
+
+        labels.push("Mês " + mes);
+        dados.push(capitalFinal);
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${mes}</td>
+          <td>${formatEuro(capitalInicialMes)}</td>
+          <td>${formatEuro(juros)}</td>
+          <td>${formatEuro(contribMensal)}</td>
+          <td>${formatEuro(capitalFinal)}</td>
+        `;
+        tabelaBody.appendChild(tr);
+
+        capital = capitalFinal;
+      }
+
+      if (chart) chart.destroy();
+
+      chart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [{
+            label: "Capital acumulado (€)",
+            data: dados,
+            borderColor: "#0d6efd",
+            backgroundColor: "rgba(13,110,253,0.2)",
+            tension: 0.2,
+            borderWidth: 3
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false
+        }
+      });
+    }
+
+    function exportarPDF() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+
+      doc.text("Evolução do Capital - Juro Composto", 14, 15);
+
+      doc.autoTable({
+        html: "#tabelaResultados",
+        startY: 25,
+        styles: { fontSize: 8 }
+      });
+
+      doc.save("evolucao_juro_composto.pdf");
+    }
+
+    function limparCampos() {
+      capitalInicial.value = "";
+      taxaAnualInput.value = "";
+      anosInput.value = "";
+      contribuicaoMensal.value = "";
+      frequencia.value = "12";
+
+      tabelaBody.innerHTML = "";
+
+      if (chart) chart.destroy();
+    }
+
+    const capitalInicial = document.getElementById("capitalInicial");
+    const taxaAnualInput = document.getElementById("taxaAnual");
+    const anosInput = document.getElementById("anos");
+    const contribuicaoMensal = document.getElementById("contribuicaoMensal");
+    const frequencia = document.getElementById("frequencia");
+
+    document.getElementById("formJuro").addEventListener("submit", e => {
+      e.preventDefault();
+      calcular();
+    });
+
+    calcular();
+  </script>
+
+  <!-- Ativar tooltips -->
+  <script>
+    const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+    [...tooltipTriggerList].map(el => new bootstrap.Tooltip(el));
+  </script>
+
+</body>
+</html>
